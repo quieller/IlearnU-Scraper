@@ -183,7 +183,7 @@
                 id="checkInterval"
                 min="1"
                 max="1440"
-                value="10"
+                value="15"
                 class="w-full px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
               />
               <p class="mt-1.5 text-xs text-textSecondary">How often to scan iLearnU for new tasks.</p>
@@ -377,7 +377,7 @@
         channel: fields.channelId.value.trim(),
         studentId: fields.ilearnuId.value.trim(),
         password: fields.ilearnuPass.value.trim(),
-        interval: fields.checkInterval.value.trim() || '5',
+        interval: fields.checkInterval.value.trim() || '15',
         baseUrl: fields.baseUrl.value.trim() || 'https://www.ilearnu.lu.edu.ph',
         headless: fields.headlessToggle.checked ? 'true' : 'false',
       };
@@ -497,7 +497,7 @@
       fields.channelId.value = '';
       fields.ilearnuId.value = '';
       fields.ilearnuPass.value = '';
-      fields.checkInterval.value = '5';
+      fields.checkInterval.value = '15';
       fields.baseUrl.value = 'https://www.ilearnu.lu.edu.ph';
       fields.headlessToggle.checked = true;
       updatePreview();

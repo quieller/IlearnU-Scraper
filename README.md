@@ -69,7 +69,7 @@ Slash commands are synchronized when the bot starts.
 | `ILEARNU_ID` | Yes | None | iLearnU student ID |
 | `ILEARNU_PASS` | Yes | None | iLearnU password |
 | `ILEARNU_BASE_URL` | No | `https://www.ilearnu.lu.edu.ph` | iLearnU website base URL |
-| `CHECK_INTERVAL_MINUTES` | No | `5` | Minimum polling interval |
+| `CHECK_INTERVAL_MINUTES` | No | `15` | Minimum polling interval |
 | `HEADLESS` | No | `true` | Run Chromium without a visible window |
 
 Keep `.env` private. Never commit tokens, passwords, browser data, or generated task caches.

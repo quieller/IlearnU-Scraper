@@ -21,7 +21,7 @@ load_dotenv(BASE_DIR / ".env", override=True)
 
 DISCORD_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "").strip()
 TARGET_CHANNEL_ID = int(os.getenv("TARGET_CHANNEL_ID") or "0")
-CHECK_INTERVAL_MINUTES = max(1, int(os.getenv("CHECK_INTERVAL_MINUTES") or "5"))
+CHECK_INTERVAL_MINUTES = max(1, int(os.getenv("CHECK_INTERVAL_MINUTES") or "15"))
 
 if not DISCORD_TOKEN or "your_" in DISCORD_TOKEN:
     raise SystemExit(

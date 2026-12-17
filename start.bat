@@ -13,7 +13,7 @@ echo DISCORD_BOT_TOKEN=
 echo TARGET_CHANNEL_ID=
 echo ILEARNU_ID=
 echo ILEARNU_PASS=
-echo CHECK_INTERVAL_MINUTES=5
+echo CHECK_INTERVAL_MINUTES=15
 echo ILEARNU_BASE_URL=https://www.ilearnu.lu.edu.ph
 echo HEADLESS=true
 ) > ".env"
