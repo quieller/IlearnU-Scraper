@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iLearnU Task Bot — Configuration</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            canvas: '#0d1117',
+            surface: '#161b22',
+            surfaceHover: '#1c2128',
+            borderSubtle: '#30363d',
+            textPrimary: '#f0f6fc',
+            textSecondary: '#8b949e',
+            accent: '#2f81f7',
+            accentHover: '#388bfd',
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-canvas text-textPrimary font-sans antialiased selection:bg-accent/30 selection:text-white">
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+    <!-- Minimal Header -->
+    <header class="mb-8 pb-6 border-b border-borderSubtle flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-surface border border-borderSubtle flex items-center justify-center text-accent">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-textPrimary">
+            iLearnU Task Bot
+          </h1>
+          <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-surface border border-borderSubtle text-textSecondary">
+            .env generator
+          </span>
+        </div>
+        <p class="mt-2 text-sm text-textSecondary">
+          Configure your Discord bot and iLearnU credentials below, then download the ready-to-use <code class="font-mono text-xs text-textPrimary bg-surface px-1.5 py-0.5 rounded border border-borderSubtle">.env</code> file.
+        </p>
+      </div>
+
+      <div class="inline-flex items-center gap-2 self-start sm:self-center px-3 py-1.5 rounded-full bg-surface border border-borderSubtle text-xs text-textSecondary">
+        <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>Runs locally in your browser — nothing is uploaded or saved</span>
+      </div>
+    </header>
+
+    <!-- Two-Column Desktop Layout: Form + Sticky Live Preview -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <!-- Left Column: Configuration Form -->
+      <form id="configForm" class="lg:col-span-7 bg-surface border border-borderSubtle rounded-xl p-6 space-y-6" autocomplete="off">
+        <div class="flex items-center justify-between pb-4 border-b border-borderSubtle">
+          <div>
+            <h2 class="text-sm font-semibold text-textPrimary">Required Credentials</h2>
+            <p class="text-xs text-textSecondary mt-0.5">Needed to connect Discord and sign in to iLearnU.</p>
+          </div>
+          <button
+            type="button"
+            id="resetBtn"
+            class="text-xs font-medium text-textSecondary hover:text-textPrimary transition-colors cursor-pointer"
+          >
+            Reset defaults
+          </button>
+        </div>
+
+        <!-- Discord Bot Token -->
+        <div>
+          <label for="discordToken" class="block text-xs font-medium text-textPrimary mb-1.5">
+            Discord Bot Token <span class="text-rose-400">*</span>
+          </label>
+          <div class="relative flex items-center">
+            <input
+              type="password"
+              id="discordToken"
+              placeholder="Paste your bot token"
+              class="w-full pr-16 px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary placeholder:text-textSecondary/50 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+            />
+            <button
+              type="button"
+              data-toggle="discordToken"
+              class="toggle-vis absolute right-2 px-2 py-1 rounded text-xs font-medium text-textSecondary hover:text-textPrimary hover:bg-surfaceHover transition-colors cursor-pointer"
+            >
+              Show
+            </button>
+          </div>
+          <p class="mt-1.5 text-xs text-textSecondary">
+            Copied from the Discord Developer Portal under <span class="text-textPrimary/80">Bot → Reset Token</span>.
+          </p>
+        </div>
+
+        <!-- Target Channel ID -->
+        <div>
+          <label for="channelId" class="block text-xs font-medium text-textPrimary mb-1.5">
+            Target Channel ID <span class="text-rose-400">*</span>
+          </label>
+          <input
+            type="text"
+            id="channelId"
+            inputmode="numeric"
+            placeholder="123456789012345678"
+            class="w-full px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary placeholder:text-textSecondary/50 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+          />
+          <p class="mt-1.5 text-xs text-textSecondary">
+            Right-click your destination channel in Discord and choose <span class="text-textPrimary/80">Copy Channel ID</span>.
+          </p>
+        </div>
+
+        <!-- iLearnU Credentials -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="ilearnuId" class="block text-xs font-medium text-textPrimary mb-1.5">
+              iLearnU Student ID <span class="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              id="ilearnuId"
+              placeholder="000-0000"
+              class="w-full px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary placeholder:text-textSecondary/50 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+            />
+          </div>
+
+          <div>
+            <label for="ilearnuPass" class="block text-xs font-medium text-textPrimary mb-1.5">
+              iLearnU Password <span class="text-rose-400">*</span>
+            </label>
+            <div class="relative flex items-center">
+              <input
+                type="password"
+                id="ilearnuPass"
+                placeholder="Your password"
+                class="w-full pr-16 px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary placeholder:text-textSecondary/50 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+              />
+              <button
+                type="button"
+                data-toggle="ilearnuPass"
+                class="toggle-vis absolute right-2 px-2 py-1 rounded text-xs font-medium text-textSecondary hover:text-textPrimary hover:bg-surfaceHover transition-colors cursor-pointer"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Settings -->
+        <div class="pt-5 border-t border-borderSubtle space-y-5">
+          <div>
+            <h2 class="text-sm font-semibold text-textPrimary">Optional Settings</h2>
+            <p class="text-xs text-textSecondary mt-0.5">Recommended defaults are already applied.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="checkInterval" class="block text-xs font-medium text-textPrimary mb-1.5">
+                Check Interval (minutes)
+              </label>
+              <input
+                type="number"
+                id="checkInterval"
+                min="1"
+                max="1440"
+                value="10"
+                class="w-full px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+              />
+              <p class="mt-1.5 text-xs text-textSecondary">How often to scan iLearnU for new tasks.</p>
+            </div>
+
+            <div>
+              <label for="baseUrl" class="block text-xs font-medium text-textPrimary mb-1.5">
+                iLearnU Base URL
+              </label>
+              <input
+                type="url"
+                id="baseUrl"
+                value="https://www.ilearnu.lu.edu.ph"
+                class="w-full px-3.5 py-2.5 bg-canvas border border-borderSubtle rounded-lg font-mono text-sm text-textPrimary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
+              />
+              <p class="mt-1.5 text-xs text-textSecondary">Change only if your campus uses a different URL.</p>
+            </div>
+          </div>
+
+          <!-- Headless Toggle -->
+          <div class="flex items-center justify-between gap-4 p-4 rounded-lg bg-canvas border border-borderSubtle">
+            <div>
+              <span class="block text-xs font-medium text-textPrimary">Headless Mode (Run Hidden)</span>
+              <span class="block text-xs text-textSecondary mt-0.5">
+                Turn off to watch the Chromium browser window during scraping.
+              </span>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="headlessToggle" checked class="sr-only peer" />
+              <div class="w-10 h-5 bg-borderSubtle rounded-full peer peer-checked:bg-accent transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-transform peer-checked:after:translate-x-5"></div>
+            </label>
+          </div>
+        </div>
+      </form>
+
+      <!-- Right Column: Sticky Live .env Preview & Actions -->
+      <aside class="lg:col-span-5 lg:sticky lg:top-8 space-y-4">
+        <div class="bg-surface border border-borderSubtle rounded-xl overflow-hidden">
+          <!-- Preview Header -->
+          <div class="px-4 py-3 border-b border-borderSubtle flex items-center justify-between bg-canvas/50">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-textSecondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <span class="font-mono text-xs font-medium text-textPrimary">.env</span>
+            </div>
+            <span id="statusBadge" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              Incomplete
+            </span>
+          </div>
+
+          <!-- Syntax-Highlighted Live Preview -->
+          <pre
+            id="envPreview"
+            class="p-4 font-mono text-xs leading-6 overflow-x-auto bg-canvas min-h-[220px] select-all"
+          ></pre>
+        </div>
+
+        <!-- Primary & Secondary Actions -->
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            id="copyBtn"
+            class="w-full py-2.5 px-4 bg-surface hover:bg-surfaceHover border border-borderSubtle rounded-lg text-sm font-medium text-textPrimary transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg id="copyIcon" class="w-4 h-4 text-textSecondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span id="copyBtnText">Copy .env</span>
+          </button>
+
+          <button
+            type="button"
+            id="downloadBtn"
+            class="w-full py-2.5 px-4 bg-accent hover:bg-accentHover rounded-lg text-sm font-medium text-white transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download .env</span>
+          </button>
+        </div>
+
+        <!-- Subtle Inline Notification -->
+        <div
+          id="toastBox"
+          class="hidden px-3.5 py-2.5 rounded-lg bg-surface border border-borderSubtle text-xs text-textSecondary text-center"
+        ></div>
+      </aside>
+    </div>
+
+    <!-- Minimal Collapsible Setup Instructions Accordion -->
+    <section class="mt-10 bg-surface border border-borderSubtle rounded-xl overflow-hidden">
+      <button
+        type="button"
+        id="instructionsToggle"
+        aria-expanded="false"
+        class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-surfaceHover transition-colors cursor-pointer"
+      >
+        <span class="flex items-center gap-2.5 text-sm font-semibold text-textPrimary">
+          <svg class="w-4 h-4 text-textSecondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Setup instructions for first-time users
+        </span>
+        <svg id="instructionsChevron" class="w-4 h-4 text-textSecondary transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="instructionsBody" class="hidden border-t border-borderSubtle px-6 py-5 bg-canvas/40">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-textPrimary mb-2">
+              1. Discord Bot Token
+            </h3>
+            <p class="text-xs leading-relaxed text-textSecondary">
+              Open the <span class="text-textPrimary/90">Discord Developer Portal</span>, select your application, go to the <span class="text-textPrimary/90">Bot</span> tab, and click <span class="text-textPrimary/90">Reset Token</span> to generate and copy your token. Keep it private.
+            </p>
+          </div>
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-textPrimary mb-2">
+              2. Target Channel ID
+            </h3>
+            <p class="text-xs leading-relaxed text-textSecondary">
+              In Discord, open <span class="text-textPrimary/90">User Settings → Advanced</span> and enable <span class="text-textPrimary/90">Developer Mode</span>. Then right-click the channel where tasks should be posted and select <span class="text-textPrimary/90">Copy Channel ID</span>.
+            </p>
+          </div>
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-textPrimary mb-2">
+              3. Where to Place .env
+            </h3>
+            <p class="text-xs leading-relaxed text-textSecondary">
+              Move the downloaded <code class="font-mono text-textPrimary bg-surface px-1 py-0.5 rounded border border-borderSubtle">.env</code> file into your bot folder right next to <code class="font-mono text-textPrimary bg-surface px-1 py-0.5 rounded border border-borderSubtle">bot.py</code>, <code class="font-mono text-textPrimary bg-surface px-1 py-0.5 rounded border border-borderSubtle">scraper.py</code>, and <code class="font-mono text-textPrimary bg-surface px-1 py-0.5 rounded border border-borderSubtle">start.bat</code>. Then double-click <code class="font-mono text-textPrimary bg-surface px-1 py-0.5 rounded border border-borderSubtle">start.bat</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="mt-8 text-center text-xs text-textSecondary">
+      iLearnU Task Bot · Open-source configuration utility
+    </footer>
+  </main>
+
+  <script>
+    const fields = {
+      discordToken: document.getElementById('discordToken'),
+      channelId: document.getElementById('channelId'),
+      ilearnuId: document.getElementById('ilearnuId'),
+      ilearnuPass: document.getElementById('ilearnuPass'),
+      checkInterval: document.getElementById('checkInterval'),
+      baseUrl: document.getElementById('baseUrl'),
+      headlessToggle: document.getElementById('headlessToggle'),
+    };
+
+    const envPreview = document.getElementById('envPreview');
+    const statusBadge = document.getElementById('statusBadge');
+    const copyBtn = document.getElementById('copyBtn');
+    const copyBtnText = document.getElementById('copyBtnText');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const toastBox = document.getElementById('toastBox');
+
+    const instructionsToggle = document.getElementById('instructionsToggle');
+    const instructionsBody = document.getElementById('instructionsBody');
+    const instructionsChevron = document.getElementById('instructionsChevron');
+
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastBox.textContent = message;
+      toastBox.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBox.classList.add('hidden');
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function getValues() {
+      return {
+        token: fields.discordToken.value.trim(),
+        channel: fields.channelId.value.trim(),
+        studentId: fields.ilearnuId.value.trim(),
+        password: fields.ilearnuPass.value.trim(),
+        interval: fields.checkInterval.value.trim() || '5',
+        baseUrl: fields.baseUrl.value.trim() || 'https://www.ilearnu.lu.edu.ph',
+        headless: fields.headlessToggle.checked ? 'true' : 'false',
+      };
+    }
+
+    function buildEnvContent() {
+      const v = getValues();
+      return [
+        '# Generated by iLearnU Task Bot Config Generator',
+        `DISCORD_BOT_TOKEN=${v.token}`,
+        `TARGET_CHANNEL_ID=${v.channel}`,
+        `CHECK_INTERVAL_MINUTES=${v.interval}`,
+        '',
+        `ILEARNU_BASE_URL=${v.baseUrl}`,
+        `ILEARNU_ID=${v.studentId}`,
+        `ILEARNU_PASS=${v.password}`,
+        `HEADLESS=${v.headless}`,
+      ].join('\n');
+    }
+
+    function renderHighlightedPreview() {
+      const v = getValues();
+      const line = (key, val) => {
+        const displayVal = val
+          ? `<span class="text-[#a5d6ff]">${escapeHtml(val)}</span>`
+          : `<span class="text-textSecondary/40 italic">empty</span>`;
+        return `<span class="text-[#79c0ff]">${key}</span><span class="text-textSecondary">=</span>${displayVal}`;
+      };
+
+      envPreview.innerHTML = [
+        '<span class="text-textSecondary"># Generated by iLearnU Task Bot Config Generator</span>',
+        line('DISCORD_BOT_TOKEN', v.token),
+        line('TARGET_CHANNEL_ID', v.channel),
+        line('CHECK_INTERVAL_MINUTES', v.interval),
+        '',
+        line('ILEARNU_BASE_URL', v.baseUrl),
+        line('ILEARNU_ID', v.studentId),
+        line('ILEARNU_PASS', v.password),
+        line('HEADLESS', v.headless),
+      ].join('\n');
+    }
+
+    function updatePreview() {
+      renderHighlightedPreview();
+      const v = getValues();
+      const ready = Boolean(v.token && v.channel && v.studentId && v.password);
+
+      if (ready) {
+        statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Ready';
+        statusBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+      } else {
+        statusBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Incomplete';
+        statusBadge.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20';
+      }
+    }
+
+    Object.values(fields).forEach((el) => {
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    });
+
+    document.querySelectorAll('.toggle-vis').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.toggle);
+        if (!target) return;
+        const isHidden = target.type === 'password';
+        target.type = isHidden ? 'text' : 'password';
+        btn.textContent = isHidden ? 'Hide' : 'Show';
+      });
+    });
+
+    instructionsToggle.addEventListener('click', () => {
+      const expanded = instructionsToggle.getAttribute('aria-expanded') === 'true';
+      instructionsToggle.setAttribute('aria-expanded', String(!expanded));
+      instructionsBody.classList.toggle('hidden');
+      instructionsChevron.classList.toggle('rotate-180');
+    });
+
+    copyBtn.addEventListener('click', () => {
+      const temp = document.createElement('textarea');
+      temp.value = buildEnvContent();
+      temp.setAttribute('readonly', '');
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+
+      try {
+        document.execCommand('copy');
+        copyBtnText.textContent = 'Copied';
+        showToast('Copied .env content to clipboard.');
+        setTimeout(() => {
+          copyBtnText.textContent = 'Copy .env';
+        }, 2000);
+      } catch (err) {
+        showToast('Could not copy automatically. Select the preview and press Ctrl+C.');
+      } finally {
+        document.body.removeChild(temp);
+      }
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      const blob = new Blob([buildEnvContent() + '\n'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '.env';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Downloaded .env — place it in your bot folder and run start.bat.');
+    });
+
+    resetBtn.addEventListener('click', () => {
+      fields.discordToken.value = '';
+      fields.channelId.value = '';
+      fields.ilearnuId.value = '';
+      fields.ilearnuPass.value = '';
+      fields.checkInterval.value = '5';
+      fields.baseUrl.value = 'https://www.ilearnu.lu.edu.ph';
+      fields.headlessToggle.checked = true;
+      updatePreview();
+      showToast('Form reset to defaults.');
+    });
+
+    updatePreview();
+  </script>
+</body>
+</html>
