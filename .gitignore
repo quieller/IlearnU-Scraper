@@ -22,3 +22,9 @@ bot.log
 .idea/
 .DS_Store
 Thumbs.db
+build/
+dist/
+*.spec
+server.json
+*.bin
+*.zip
