@@ -42,8 +42,11 @@ async def login(page, username, password):
         raise SignInRequired from None
 
 
-async def classes(page):
-    await page.goto(HOME, wait_until="domcontentloaded", timeout=45000)
+async def classes(page, *, after_login=False):
+    if not after_login or page.url.split("?")[0].rstrip("/") != HOME:
+        response = await page.goto(HOME, wait_until="domcontentloaded", timeout=45000)
+        if not response or not response.ok:
+            raise ValueError("Could not open your classes")
     if not page.url.startswith(HOME):
         raise SignInRequired
     await page.locator('a[href*="/student/class/"]').first.wait_for(state="attached", timeout=30000)
@@ -60,18 +63,56 @@ async def classes(page):
     return result
 
 
-async def read_card(card, url, subject):
-    text = (await card.inner_text()).strip()
-    if len(text) < 8 or all(x in text.lower() for x in ("quiz", "examination", "virtual class")):
-        return None
-    heading = card.locator("h1,h2,h3,h4,h5,h6,.card-title,strong,b").first
-    title = await heading.inner_text() if await heading.count() else text.splitlines()[0]
+async def class_cards(page, url):
+    if class_url(url) != url:
+        raise ValueError("Invalid class address")
+    response = await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    if page.url.startswith(BASE+"/login"):
+        raise SignInRequired
+    if not response or not response.ok or class_url(page.url) != url:
+        raise ValueError("Check iLearnU sign-in")
+    main = page.locator("div.col-md-9").first
+    await main.wait_for(state="visible", timeout=20000)
+    if "there are no posts to display at the moment" in (await main.inner_text()).lower():
+        return []
+    cards = main.locator(":scope > a > div.card, :scope > div.card").filter(
+        has_not=page.locator(".subject-hero"))
+    if not await cards.count():
+        cards = main.locator(".card:not(.subject-hero)")
+    # One browser round trip for the whole feed, including collapsed previews.
+    rows = await cards.evaluate_all("""cards => cards.map(el => ({
+        text: el.innerText.trim(), classes: el.className,
+        title: el.querySelector('h1,h2,h3,h4,h5,h6,.card-title,strong,b')?.innerText,
+        links: [el.closest('a[href]'), ...el.querySelectorAll('a[href]')].filter(Boolean).map(a=>a.href)
+    }))""")
+    rows = [row for row in rows if "subject-hero" not in row["classes"] and len(row["text"]) >= 8
+            and not all(x in row["text"].lower() for x in ("quiz", "examination", "virtual class"))]
+    if not rows:
+        raise ValueError("Incomplete class page")
+    return rows
+
+
+async def read_detail(detail, source):
+    response = await detail.goto(source, wait_until="domcontentloaded", timeout=35000)
+    if detail.url.startswith(BASE+"/login"):
+        raise SignInRequired
+    if not response or not response.ok or detail.url.rstrip("/") != source:
+        raise ValueError("Could not read the selected class post")
+    content = detail.locator(".sp-content-text")
+    await content.first.wait_for(state="attached", timeout=10000)
+    full = "\n".join(await content.all_inner_texts()).strip()
+    links = await content.locator("a[href]").evaluate_all(
+        "a=>a.filter(e=>e.href.startsWith('https://meet.google.com/')).map(e=>[e.href,e.innerText.trim()])")
+    return full, links
+
+
+async def read_card(card, url, subject, get_detail):
+    text, links = card["text"], card["links"]
+    title = card.get("title") or text.splitlines()[0]
     title = " ".join(title.split()) or text.splitlines()[0]
     if len(title)>140:
         title = title[:137]+"..."
-    kind = "task" if TASK.search((await card.get_attribute("class") or "")+" "+text) else "announcement"
-    links = await card.evaluate("""el => [el.closest('a[href]'),...el.querySelectorAll('a[href]')]
-                                      .filter(Boolean).map(a=>a.href)""")
+    kind = "task" if TASK.search(card["classes"]+" "+text) else "announcement"
     # Only follow class post detail pages. Never upload account pages or browser state.
     source = url
     for href in links:
@@ -80,59 +121,54 @@ async def read_card(card, url, subject):
             source = clean
             break
     body = "\n".join(s.strip() for s in text.splitlines() if s.strip() != title)
+    full, extra = "", []
     if source != url:
-        detail = await card.page.context.new_page()
-        try:
-            response = await detail.goto(source, wait_until="domcontentloaded", timeout=35000)
-            if not response or not response.ok or detail.url.rstrip("/") != source:
-                raise ValueError("Could not read the selected class post")
-            content = detail.locator(".sp-content-text")
-            full = "\n".join(await content.all_inner_texts()).strip()
-            if len(full) > len(body):
-                body = full
-            links.extend(await content.locator("a[href]").evaluate_all("a=>a.map(e=>e.href)"))
-        finally:
-            await detail.close()
+        full, extra = await get_detail(source)
+        links.extend(href for href, _ in extra)
+    # Keep the legacy date input even when a short detail replaces a long preview.
+    full_text = text + "\n" + (full if len(full) > len(body) else body)
+    body = full or body
     for href in dict.fromkeys(links):
         if href.startswith("https://meet.google.com/") and href not in body:
             body += "\n" + href
-    full_text = text + "\n" + body
     posted = POSTED.search(full_text)
     fallback = DATE.search(full_text)
     date = posted.group(1).strip()[:80] if posted else fallback.group() if fallback else "N/A"
-    due = DEADLINE.search(full_text)
+    due = DEADLINE.search(full) or DEADLINE.search(full_text)
+    deadline = due.group(1).strip() if due else ""
+    # An inline Meet button can share the deadline line in rendered text.
+    for _, label in extra:
+        if label:
+            deadline = deadline.removesuffix(" " + label).strip()
     # Preserve the original scraper's identity format for saved task states.
     return dict(external_id=f"{kind}|{url}|{subject}|{title}|{date}",
-                title=title, kind=kind, body=body.strip()[:4000], course_code=subject,
-                source_url=source, posted_at=date if date!="N/A" else "", due_at=due.group(1).strip()[:120] if due else "")
+                title=title, kind=kind, body=body.strip(), course_code=subject,
+                source_url=source, posted_at=date if date!="N/A" else "", due_at=deadline[:120])
 
 
-async def scrape(page, selected):
+async def scrape(page, selected, progress):
     posts = {}
-    for url, subject in selected.items():
-        if class_url(url) != url:
-            raise ValueError("Invalid class address")
-        response = await page.goto(url, wait_until="domcontentloaded", timeout=45000)
-        if page.url.startswith(BASE+"/login"):
-            raise SignInRequired
-        if not response or not response.ok or class_url(page.url) != url:
-            raise ValueError("Check iLearnU sign-in")
-        main = page.locator("div.col-md-9").first
-        await main.wait_for(state="visible", timeout=20000)
-        if "there are no posts to display at the moment" in (await main.inner_text()).lower():
-            continue
-        cards = main.locator(":scope > a > div.card, :scope > div.card").filter(
-            has_not=page.locator(".subject-hero"))
-        if not await cards.count():
-            cards = main.locator(".card:not(.subject-hero)")
-        found = False
-        for card in await cards.all():
-            if "subject-hero" in (await card.get_attribute("class") or ""):
-                continue
-            item = await read_card(card, url, subject)
-            if item:
+    detail = None
+    details = {}
+
+    async def get_detail(source):
+        nonlocal detail
+        if source not in details:
+            if detail is None:
+                detail = await page.context.new_page()
+            details[source] = await read_detail(detail, source)
+        return details[source]
+
+    try:
+        for index, (url, subject) in enumerate(selected.items(), 1):
+            label = f"Syncing class {index} of {len(selected)} · {subject}"
+            await progress(stats=label, message="Opening class…")
+            cards = await class_cards(page, url)
+            for number, card in enumerate(cards, 1):
+                await progress(message=f"Reading post {number} of {len(cards)}")
+                item = await read_card(card, url, subject, get_detail)
                 posts[item["external_id"]] = item
-                found = True
-        if not found:
-            raise ValueError("Incomplete class page")
+    finally:
+        if detail is not None:
+            await detail.close()
     return list(posts.values())

@@ -64,15 +64,18 @@ class Pairing:
         name = hashlib.sha256((HUB+"|"+username.strip().casefold()).encode()).hexdigest()
         self.path = folder / (name+".bin")
         self.data = json.loads(protect(self.path.read_bytes(),True)) if self.path.exists() else {}
+        self.unsaved = False
 
     def save(self):
         raw = protect(json.dumps(self.data).encode())
         tmp = self.path.with_suffix(".tmp")
         tmp.write_bytes(raw)
         tmp.replace(self.path)
+        self.unsaved = False
 
     def remember(self, reply):
         self.data = {"key":reply["upload_key"],"claim":reply.get("operator_code"),"until":time.time()+86400}
+        self.unsaved = True
         self.save()
 
 
@@ -83,15 +86,21 @@ class Sync:
         self.state = {}
         self.events = asyncio.Queue(maxsize=1)
         self.busy = False
+        self.job = None
 
     async def show(self, **changes):
         self.state.update(changes)
-        if self.window.url == UI:
+        if not self.window.is_closed() and self.window.url == UI:
             await self.window.evaluate("s=>update(s)",self.state)
 
     async def command(self, source, action, *fields):
-        if (source["frame"] != self.window.main_frame or self.window.url != UI or
-                self.busy or self.events.full()):
+        if source["frame"] != self.window.main_frame or self.window.url != UI:
+            return
+        if action == "stop" and self.job and not self.job.done():
+            if not self.job.cancelling():
+                self.job.cancel()
+            return
+        if self.busy or self.events.full():
             return
         if action == "login" and len(fields)==3 and not self.context:
             self.events.put_nowait((action,fields))
@@ -101,7 +110,8 @@ class Sync:
     async def stop(self, message=""):
         if self.context:
             await self.context.close()
-        self.context = self.pair = self.previous = None
+        self.context = self.pair = self.previous = self.page = None
+        self.setup = ""
         self.state = {}
         await self.show(active=False,busy=False,error=bool(message),message=message)
 
@@ -110,6 +120,8 @@ class Sync:
         self.page = await self.context.new_page()
         # Never fill credentials after a redirect to another site.
         async def guard(route):
+            if route.request.resource_type in {"image","font","media"}:
+                return await route.abort()
             if route.request.is_navigation_request() and not route.request.url.startswith(reader.BASE+"/"):
                 return await route.abort()
             await route.fallback()
@@ -117,43 +129,76 @@ class Sync:
         await reader.login(self.page,username,password)
         self.pair = Pairing(username)
         self.setup = setup
-        await self.show(active=True,heading="Reading your classes…")
+        self.after_login = True
+        await self.show(active=True,heading="Reading your classes…",message="")
+
+    async def provision(self, payload):
+        # A one-time setup or start may succeed even if the window closes.
+        # Finish saving its response before letting cancellation unwind.
+        async def request_and_save():
+            reply = await asyncio.to_thread(send,HUB,payload)
+            self.setup = ""
+            self.pair.remember(reply)
+            return reply
+
+        request = asyncio.create_task(request_and_save())
+        try:
+            return await asyncio.shield(request)
+        except asyncio.CancelledError:
+            await asyncio.gather(request,return_exceptions=True)
+            raise
+
+    async def ready(self, info):
+        code = info["code"]
+        claim = self.pair.data.get("claim") if time.time()<self.pair.data["until"] else None
+        await self.show(active=True,name=info["name"],heading="Your block is ready",
+                        code=code[:5]+"-"+code[5:],claim=claim,error=False)
 
     async def sync(self):
+        if self.pair.unsaved:
+            self.pair.save()
         key = self.pair.data.get("key")
         if self.setup:
-            reply = await asyncio.to_thread(send,HUB,{"setup":self.setup})
-            self.pair.remember(reply)
-            self.setup = ""
+            await self.show(message="Connecting to your block…")
+            await self.provision({"setup":self.setup})
             key = self.pair.data["key"]
         if key:
+            await self.show(message="Checking your block…")
             info = await asyncio.to_thread(send,HUB,{"check":True},key)
             if info["paused"]:
-                await self.show(name=info["name"],heading="Sync paused",code="",claim="",
+                await self.show(name=info["name"],heading="Sync paused",code="",claim="",stats="",
                                 message="Your admin paused this block. Checking again in 15 minutes.")
                 return
             if info.get("awaiting_operator") is False and self.pair.data.get("claim"):
                 self.pair.data.pop("claim")
                 self.pair.save()
-        selected = await reader.classes(self.page)
-        await self.show(heading="Syncing classes…",message="Reading "+str(len(selected))+" classes")
-        items = await reader.scrape(self.page,selected)
+            await self.ready(info)
+        await self.show(message="Finding classes on iLearnU…",stats="")
+        after_login, self.after_login = self.after_login, False
+        selected = await reader.classes(self.page, after_login=after_login)
+        if not key:
+            await self.show(message="Creating your block…")
+            info = await self.provision({"courses":list(selected.values()),"tasks":[]})
+            key = self.pair.data["key"]
+            await self.ready(info)
+        items = await reader.scrape(self.page,selected,self.show)
         payload = {"tasks":items,"courses":list(selected.values())}
-        if key:
-            request = {"unchanged":True} if self.previous==payload else payload
-            reply = await asyncio.to_thread(send,HUB,request,key)
-        else:
-            # Provision only after a successful sign-in and a complete class scan.
-            info = await asyncio.to_thread(send,HUB,payload)
-            self.pair.remember(info)
-            reply = info
+        stats = f"{len(selected)} classes · {len(items)} posts"
+        await self.show(stats=stats,message="Sending updates to 2BYTE…")
+        request = {"unchanged":True} if self.previous==payload else payload
+        reply = await asyncio.to_thread(send,HUB,request,key)
         self.previous = payload
-        code = reply.get("code",info["code"])
-        claim = self.pair.data.get("claim") if time.time()<self.pair.data["until"] else None
-        await self.show(active=True,name=info["name"],heading="You’re connected",error=False,
-                        stats=f"{len(selected)} classes · {len(items)} posts",
-                        code=code[:5]+"-"+code[5:], claim=claim,
-                        message="Last sync "+datetime.now().strftime("%I:%M %p").lstrip("0"))
+        await self.ready({**info,**reply})
+        await self.show(message="",last="Last sync: "+datetime.now().strftime("%I:%M %p").lstrip("0"))
+
+    async def work(self, fields):
+        await self.show(busy=True,error=False,message="Connecting…")
+        if fields:
+            try:
+                await self.signin(*fields)
+            finally:
+                fields = ()
+        await self.sync()
 
     async def run(self):
         await self.window.expose_binding("command",self.command)
@@ -170,24 +215,32 @@ class Sync:
                 if action=="stop":
                     await self.stop()
                     continue
-                await self.show(busy=True,error=False,message="Connecting…")
-                if action=="login":
-                    try:
-                        await self.signin(*fields)
-                    finally:
-                        fields = ()
-                await self.sync()
+                self.job = asyncio.create_task(self.work(fields))
+                fields = ()
+                await self.job
+            except asyncio.CancelledError:
+                if asyncio.current_task().cancelling():
+                    raise
+                await self.stop()
             except reader.SignInRequired:
                 await self.stop("Sign in again. Check your iLearnU username and password.")
             except HTTPError as error:
+                error.close()
                 if error.code in (401,403):
                     await self.stop("Connection revoked or setup expired. Ask your block admin for a new setup code.")
+                elif error.code == 409:
+                    await self.show(heading="Sync paused",code="",claim="",stats="",
+                                    message="Your admin paused this block. Checking again in 15 minutes.")
                 else:
                     await self.failure({413:"Class data exceeds the server limit.",429:"Too many requests. Try again later.",
-                                        409:"Your block is paused."}.get(error.code,"2BYTE couldn’t accept this sync."))
+                                        400:"Check your setup code or class data."}.get(error.code,"2BYTE couldn’t accept this sync."))
             except (OSError,ValueError,Error,KeyError):
-                await self.failure("Couldn’t complete sync. Check your connection and iLearnU access.")
+                if self.pair and self.pair.unsaved:
+                    await self.failure("Couldn’t save your block on this PC. Check disk access and retry before signing out.")
+                else:
+                    await self.failure("Couldn’t complete sync. Check your connection and iLearnU access.")
             finally:
+                self.job = None
                 self.busy = False
                 await self.show(busy=False)
 

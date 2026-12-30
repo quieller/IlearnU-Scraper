@@ -24,14 +24,18 @@ p,small{color:var(--hint);margin:6px 0 16px}small{display:block;font-size:13px}
 label{display:block;margin:17px 0 0;font-size:14px;font-weight:550}
 .tag{display:inline-block;font-size:13px;font-weight:600;color:var(--accent);padding:6px 11px;background:var(--soft);border-radius:12px;margin:36px 0 6px;overflow-wrap:anywhere}
 .field{position:relative}.field input{padding-right:76px}.field button{position:absolute;inset:0 0 0 auto;background:transparent;color:var(--accent);font-size:13px}
-#status{margin:12px 0;color:var(--accent);min-height:22px;font-size:14px}
-#status.error{color:var(--alert)}
+#status,#loginStatus{margin:8px 0;color:var(--accent);font-size:14px}
+#status.error,#loginStatus.error{color:var(--alert)}
+#stats{margin:0;font-weight:550;overflow-wrap:anywhere}
+#progress{margin-top:22px;border-top:1px solid var(--muted);padding-top:16px}
+#last{margin:6px 0 0}#dashboard .primary{margin-top:16px}
 .panel{background:var(--soft);border-radius:20px;padding:19px;margin:18px 0}
 .panel b{letter-spacing:1px;font-size:21px}.panel button{background:var(--bg)}
 .panel small{margin:0 0 8px}.row button{flex-shrink:0}
-#stop{width:100%;margin-top:8px;background:transparent;color:var(--hint)}
+#stop,#cancel{width:100%;margin-top:6px;background:transparent;color:var(--hint)}
 details,footer{font-size:13px;color:var(--hint);margin-top:18px}
-summary{cursor:pointer;color:var(--accent);font-weight:600}#claim{font-weight:600;color:var(--ink);user-select:all}
+summary{cursor:pointer;color:var(--accent);font-weight:600}#claim{display:block;margin-top:6px;font-size:17px;font-weight:600;letter-spacing:1px;color:var(--ink);user-select:all}
+#admin p{margin-bottom:0}
 section{animation:enter .22s ease-out}@keyframes enter{from{opacity:0;transform:translateY(5px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
@@ -45,6 +49,8 @@ section{animation:enter .22s ease-out}@keyframes enter{from{opacity:0;transform:
 <label>Username or student ID<input id="user" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
 <label>Password<div class="field"><input id="pass" type="password" autocomplete="off" required><button type="button" id="show">Show</button></div></label>
 <button class="primary" id="connect" disabled>Sign in and sync</button>
+<button type="button" id="cancel" hidden>Cancel</button>
+<div id="loginStatus" role="status"></div>
 <details><summary>Connecting an existing block?</summary>
 <label>Private setup code from your admin<input id="setup" type="password" maxlength="22" autocomplete="off"></label>
 <small>Leave blank for a new block or when returning on this PC. Never use your classmate invite here.</small></details>
@@ -52,15 +58,16 @@ section{animation:enter .22s ease-out}@keyframes enter{from{opacity:0;transform:
 <footer>Only connect an account whose classes you can share with this block. Your password goes to iLearnU and is never saved by 2BYTE.</footer>
 </section>
 <section id="dashboard" hidden>
-<h1 id="heading">Syncing classes…</h1>
-<p id="stats"></p>
+<h1 id="heading">Reading your classes…</h1>
 <div class="panel" id="invite" hidden><small>Classmate invite</small><div class="row"><b id="code"></b><button id="copy">Copy</button></div></div>
-<details id="admin" hidden><summary>Private block admin code</summary><p>Use this once in 2BYTE registration or Profile → My block within 24 hours. Keep it private.</p><span id="claim"></span></details>
+<details id="admin" hidden><summary>Private block admin code</summary><span id="claim"></span><p>Keep this private. Claim admin access within 24 hours at registration or in Profile → My block.</p></details>
+<div id="progress" role="status" aria-live="polite">
+<p id="stats"></p><div id="status"></div><small id="last"></small>
+</div>
 <button id="refresh" class="primary">Sync now</button>
 <button id="stop">Sign out</button>
 <small>Keep this window open to check for updates every 15 minutes. You can minimize it.</small>
 </section>
-<div role="status" id="status" aria-live="polite"></div>
 </main>
 <script>
 const el=id=>document.getElementById(id);
@@ -81,17 +88,23 @@ function update(s){
  el("dashboard").hidden=!s.active;
  el("form").hidden=!!s.blocked;
  if(s.blocked)el("intro").textContent="Open the Windows download from your 2BYTE block admin.";
- el("status").textContent=s.message||"";
- el("status").classList.toggle("error",!!s.error);
- el("heading").textContent=s.heading||"Syncing classes…";
+ const status=el(s.active?"status":"loginStatus");
+ status.textContent=s.message||"";
+ status.classList.toggle("error",!!s.error);
+ el("heading").textContent=s.heading||"Reading your classes…";
  el("stats").textContent=s.stats||"";
+ el("last").textContent=s.last||"";
+ if(s.claim && el("admin").hidden)el("admin").open=true;
  el("admin").hidden=!s.claim;
- el("claim").textContent=s.claim||"";
+ if(el("claim").textContent!==(s.claim||""))el("claim").textContent=s.claim||"";
  el("invite").hidden=!s.code;
- el("code").textContent=s.code||"";
- for(const id of ["connect","refresh","stop"])el(id).disabled=s.busy;
+ if(el("code").textContent!==(s.code||""))el("code").textContent=s.code||"";
+ for(const id of ["connect","refresh","user","pass","setup","show"])el(id).disabled=s.busy;
+ el("cancel").hidden=!s.busy;
+ el("cancel").textContent="Cancel";
+ el("stop").textContent=s.busy?"Cancel and sign out":"Sign out";
  el("connect").textContent=s.busy?"Signing in…":"Sign in and sync";
- el("refresh").textContent=s.busy?"Syncing…":"Sync now";
+ el("refresh").textContent=s.busy?"Syncing…":s.error?"Retry now":"Sync now";
 }
 el("form").onsubmit=e=>{
  e.preventDefault();
@@ -102,6 +115,10 @@ el("form").onsubmit=e=>{
  window.command("login",el("user").value.trim(),password,el("setup").value.trim());
  el("setup").value="";
 };
-el("refresh").onclick=()=>window.command("sync");
-el("stop").onclick=()=>{el("form").reset();el("admin").open=false;window.command("stop")};
+el("refresh").onclick=()=>{el("refresh").disabled=true;window.command("sync")};
+el("cancel").onclick=el("stop").onclick=()=>{
+ el("form").reset();el("admin").open=false;
+ el("stop").textContent=el("cancel").textContent="Signing out…";
+ window.command("stop");
+};
 </script></body></html>
